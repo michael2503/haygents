@@ -265,7 +265,11 @@ class PropertySearchService
 
     public function search(array $filters): LengthAwarePaginator
     {
-        $query = Property::query()->with(['category', 'agent', 'company']);
+        $query = Property::query()->with(['category', 'agent', 'company', 'accountOfficer']);
+
+        if (Schema::hasColumn('properties', 'is_approved')) {
+            $query->where('is_approved', true);
+        }
 
         if (!empty($filters['location'])) {
             $term = '%' . trim($filters['location']) . '%';
@@ -302,12 +306,24 @@ class PropertySearchService
             }
         }
 
-        if (!empty($filters['city']) && $filters['city'] !== 'all') {
-            $query->where('city', $filters['city']);
+        if (!empty($filters['city']) && strtolower($filters['city']) !== 'all') {
+            $cityTerm = '%' . trim($filters['city']) . '%';
+            $query->where(function ($q) use ($cityTerm) {
+                $q->where('city', 'like', $cityTerm)
+                  ->orWhere('address_area', 'like', $cityTerm);
+            });
         }
 
-        if (!empty($filters['state']) && $filters['state'] !== 'all') {
-            $query->where('state', $filters['state']);
+        if (!empty($filters['state']) && strtolower($filters['state']) !== 'all') {
+            $stateLower = strtolower(trim($filters['state']));
+            if ($stateLower === 'fct' || $stateLower === 'abuja') {
+                $query->where(function ($q) {
+                    $q->whereRaw("LOWER(state) = 'fct'")
+                      ->orWhereRaw("LOWER(city) = 'abuja'");
+                });
+            } else {
+                $query->whereRaw('LOWER(state) = ?', [$stateLower]);
+            }
         }
 
         if (!empty($filters['category']) && $filters['category'] !== 'all') {

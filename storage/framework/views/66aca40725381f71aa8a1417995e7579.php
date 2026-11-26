@@ -9,6 +9,22 @@
     <meta property="og:description" content="<?php echo $__env->yieldContent('meta_description', 'Discover verified properties and connect with real estate professionals across Nigeria.'); ?>">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
+
+    <meta prefix="og: http://ogp.me/ns#" property="og:title" content="HAYGENTS — Find Property You Can Trust">
+    <meta prefix="og: http://ogp.me/ns#" property="og:image" content="<?php echo e(asset('assets/images/logo.png')); ?>">
+    <meta prefix="og: http://ogp.me/ns#" property="og:description" content="Discover verified properties, connect with trusted real estate professionals, and make confident property decisions on HAYGENTS.">
+    <meta prefix="og: http://ogp.me/ns#" property="og:url" content="<?php echo e(Request::url()); ?>">
+
+    <meta name="twitter:card" content="Haygents">
+    <meta name="twitter:site" content="Haygents">
+    <meta name="twitter:title" content="HAYGENTS — Find Property You Can Trust">
+    <meta name="twitter:description" content="Discover verified properties, connect with trusted real estate professionals, and make confident property decisions on HAYGENTS.">
+    <meta name="twitter:image" content="<?php echo e(asset('assets/images/logo.png')); ?>">
+    <link rel="canonical" href="<?php echo e(Request::url()); ?>">
+    <link rel="alternate" href="<?php echo e(Request::url()); ?>">
+    <link rel="shortcut icon" href="<?php echo e(asset('assets/images/favicon.png')); ?>" type="image/x-icon" />
+
+
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
 

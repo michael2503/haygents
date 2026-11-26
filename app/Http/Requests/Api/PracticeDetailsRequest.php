@@ -22,9 +22,9 @@ class PracticeDetailsRequest extends FormRequest
         if ($profession === 'lawyer') {
             return [
                 'year_called_to_bar' => ['required', 'integer', 'min:1950', "max:{$currentYear}"],
-                'nba_branch' => ['required', 'string', 'max:120'],
-                'supreme_court_enrolment_number' => ['required', 'string', 'max:100'],
-                'nba_seal_number' => ['required', 'string', 'max:100'],
+                'nba_branch' => ['nullable', 'string', 'max:120'],
+                'supreme_court_enrolment_number' => ['nullable', 'string', 'max:100'],
+                'nba_seal_number' => ['nullable', 'string', 'max:100'],
                 'firm_name' => [$isFirm ? 'required' : 'nullable', 'string', 'max:160'],
                 'firm_cac_rc_number' => [$isFirm ? 'required' : 'nullable', 'string', 'max:80'],
             ];

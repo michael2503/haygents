@@ -170,7 +170,10 @@ class MobileOnboardingService
         }
 
         $this->verificationCodeService->verifyCode($user, 'email', $code);
-        $user->forceFill(['email_verified_at' => now()])->save();
+        $user->forceFill([
+            'email_verified_at' => now(),
+            'email_verified' => 1
+        ])->save();
 
         return $this->syncStepAfterVerification($user);
     }
@@ -213,40 +216,40 @@ class MobileOnboardingService
 
         $kyc = UserKycVerification::firstOrCreate(['user_id' => $user->id]);
 
-        $frontStored = $this->base64FileService->store(
-            $data['id_front_file'],
-            "kyc/{$user->id}/gov-id",
-            'local',
-            $kyc->id_front_path,
-            Base64FileService::DOCUMENT_MIMES,
-            5242880,
-            'id_front_file'
-        );
+        // $frontStored = $this->base64FileService->store(
+        //     $data['id_front_file'],
+        //     "kyc/{$user->id}/gov-id",
+        //     'local',
+        //     $kyc->id_front_path,
+        //     Base64FileService::DOCUMENT_MIMES,
+        //     5242880,
+        //     'id_front_file'
+        // );
 
-        $backPath = $kyc->id_back_path;
-        if ($data['id_type'] === 'international_passport') {
-            if ($kyc->id_back_path) {
-                Storage::disk('local')->delete($kyc->id_back_path);
-            }
-            $backPath = null;
-        } elseif (!empty($data['id_back_file'])) {
-            $backStored = $this->base64FileService->store(
-                $data['id_back_file'],
-                "kyc/{$user->id}/gov-id",
-                'local',
-                $kyc->id_back_path,
-                Base64FileService::DOCUMENT_MIMES,
-                5242880,
-                'id_back_file'
-            );
-            $backPath = $backStored['path'];
-        }
+        // $backPath = $kyc->id_back_path;
+        // if ($data['id_type'] === 'international_passport') {
+        //     if ($kyc->id_back_path) {
+        //         Storage::disk('local')->delete($kyc->id_back_path);
+        //     }
+        //     $backPath = null;
+        // } elseif (!empty($data['id_back_file'])) {
+        //     $backStored = $this->base64FileService->store(
+        //         $data['id_back_file'],
+        //         "kyc/{$user->id}/gov-id",
+        //         'local',
+        //         $kyc->id_back_path,
+        //         Base64FileService::DOCUMENT_MIMES,
+        //         5242880,
+        //         'id_back_file'
+        //     );
+        //     $backPath = $backStored['path'];
+        // }
 
         $kyc->forceFill([
             'id_type' => $data['id_type'],
             'id_number' => trim($data['id_number']),
-            'id_front_path' => $frontStored['path'],
-            'id_back_path' => $backPath,
+            'id_front_path' => $data['id_front_file'],
+            'id_back_path' => $data['id_back_file'],
             'government_id_completed_at' => now(),
         ])->save();
 
@@ -261,20 +264,20 @@ class MobileOnboardingService
         $this->ensurePartnerAccount($user);
 
         $kyc = UserKycVerification::firstOrCreate(['user_id' => $user->id]);
-        $billStored = $this->base64FileService->store(
-            $data['proof_of_address_file'],
-            "kyc/{$user->id}/address",
-            'local',
-            $kyc->proof_of_address_path,
-            Base64FileService::DOCUMENT_MIMES,
-            5242880,
-            'proof_of_address_file'
-        );
+        // $billStored = $this->base64FileService->store(
+        //     $data['proof_of_address_file'],
+        //     "kyc/{$user->id}/address",
+        //     'local',
+        //     $kyc->proof_of_address_path,
+        //     Base64FileService::DOCUMENT_MIMES,
+        //     5242880,
+        //     'proof_of_address_file'
+        // );
 
         $kyc->forceFill([
             'proof_of_address_type' => $data['proof_of_address_type'],
             'bill_date' => Carbon::parse($data['bill_date'])->toDateString(),
-            'proof_of_address_path' => $billStored['path'],
+            'proof_of_address_path' => $data['proof_of_address_file'],
             'proof_of_address_completed_at' => now(),
         ])->save();
 
@@ -300,18 +303,18 @@ class MobileOnboardingService
             ]);
         }
 
-        $photoStored = $this->base64FileService->store(
-            $data['passport_photo'],
-            "kyc/{$user->id}/passport",
-            'local',
-            $kyc->passport_photo_path,
-            Base64FileService::IMAGE_MIMES,
-            5242880,
-            'passport_photo'
-        );
+        // $photoStored = $this->base64FileService->store(
+        //     $data['passport_photo'],
+        //     "kyc/{$user->id}/passport",
+        //     'local',
+        //     $kyc->passport_photo_path,
+        //     Base64FileService::IMAGE_MIMES,
+        //     5242880,
+        //     'passport_photo'
+        // );
 
         $kyc->forceFill([
-            'passport_photo_path' => $photoStored['path'],
+            'passport_photo_path' => $data['passport_photo'],
             'passport_capture_source' => $data['capture_source'],
             'passport_photo_completed_at' => now(),
             'identity_status' => 'submitted',
@@ -321,7 +324,7 @@ class MobileOnboardingService
         if ($user->isProfessionalAccount()) {
             $profile = ProfessionalProfile::firstOrCreate(
                 ['user_id' => $user->id],
-                ['completed_sub_steps' => []]
+                ['completed_sub_steps' => json_encode([])]
             );
             $this->advanceStep($user, 'step_3_sub_step_2_profession', 'sub_step_2_profession');
 
@@ -333,7 +336,7 @@ class MobileOnboardingService
         return ['user' => $user->fresh('accountOfficer'), 'kyc' => $kyc->fresh()];
     }
 
-    public function saveProfessionSelection(User $user, array $data): array
+    public function saveProfessionSelection(User $user, array $data)
     {
         $this->ensureProfessionalOnboardingAllowed($user);
 
@@ -343,7 +346,7 @@ class MobileOnboardingService
         };
 
         $profile = ProfessionalProfile::firstOrCreate(['user_id' => $user->id]);
-        $steps = $this->mergeCompletedSubStep($profile->completed_sub_steps, 'sub_step_2_profession');
+        $steps = $this->mergeCompletedSubStep(json_decode($profile->completed_sub_steps), 'sub_step_2_profession');
 
         $profile->forceFill([
             'profession_type' => $data['profession_type'],
@@ -359,7 +362,7 @@ class MobileOnboardingService
     public function savePracticeDetails(User $user, array $data): array
     {
         $profile = $this->requireProfessionalProfile($user);
-        $steps = $this->mergeCompletedSubStep($profile->completed_sub_steps, 'sub_step_2_practice_details');
+        $steps = $this->mergeCompletedSubStep(json_decode($profile->completed_sub_steps), 'sub_step_2_practice_details');
 
         $payload = [
             'firm_name' => $data['firm_name'] ?? null,
@@ -392,7 +395,7 @@ class MobileOnboardingService
     public function saveOfferings(User $user, array $data): array
     {
         $profile = $this->requireProfessionalProfile($user);
-        $steps = $this->mergeCompletedSubStep($profile->completed_sub_steps, 'sub_step_2_offerings');
+        $steps = $this->mergeCompletedSubStep(json_decode($profile->completed_sub_steps), 'sub_step_2_offerings');
 
         DB::transaction(function () use ($profile, $data, $steps) {
             $profile->forceFill([
@@ -417,20 +420,11 @@ class MobileOnboardingService
     public function savePublicProfile(User $user, array $data): array
     {
         $profile = $this->requireProfessionalProfile($user);
-        $steps = $this->mergeCompletedSubStep($profile->completed_sub_steps, 'sub_step_2_public_profile');
+        $steps = $this->mergeCompletedSubStep(json_decode($profile->completed_sub_steps), 'sub_step_2_public_profile');
 
         $photoPath = $profile->profile_photo_path;
         if (!empty($data['profile_photo'])) {
-            $photoStored = $this->base64FileService->store(
-                $data['profile_photo'],
-                "avatars/professionals/{$user->id}",
-                'public',
-                $photoPath,
-                Base64FileService::IMAGE_MIMES,
-                5242880,
-                'profile_photo'
-            );
-            $photoPath = $photoStored['path'];
+            $photoPath = $data['profile_photo'];
         }
 
         $profile->forceFill([
@@ -504,62 +498,62 @@ class MobileOnboardingService
         $definitions = self::CREDENTIAL_DEFINITIONS[$professionType] ?? [];
 
         // Support both flat credential keys and nested {"documents": {...}}
-        $documentMap = is_array($payload['documents'] ?? null) ? $payload['documents'] : [];
-        foreach (array_keys($definitions) as $docKey) {
-            if (!empty($payload[$docKey])) {
-                $documentMap[$docKey] = $payload[$docKey];
-            }
-        }
+        $documentMap = $payload;
+        // foreach (array_keys($definitions) as $docKey) {
+        //     if (!empty($payload[$docKey])) {
+        //         $documentMap[$docKey] = $payload[$docKey];
+        //     }
+        // }
 
         DB::transaction(function () use ($user, $profile, $documentMap, $definitions) {
             foreach ($documentMap as $docKey => $filePayload) {
-                if (empty($filePayload) || !isset($definitions[$docKey])) {
-                    continue;
-                }
+                // if (empty($filePayload) || !isset($definitions[$docKey])) {
+                //     continue;
+                // }
 
                 $existing = ProfessionalDocument::where('user_id', $user->id)
-                    ->where('document_key', $docKey)
+                    ->where('document_key', $filePayload['label'])
                     ->first();
 
-                $stored = $this->base64FileService->store(
-                    $filePayload,
-                    "credentials/{$user->id}/{$profile->profession_type}",
-                    'local',
-                    $existing?->file_path,
-                    Base64FileService::DOCUMENT_MIMES,
-                    5242880,
-                    $docKey
-                );
+                // $stored = $this->base64FileService->store(
+                //     $filePayload,
+                //     "credentials/{$user->id}/{$profile->profession_type}",
+                //     'local',
+                //     $existing?->file_path,
+                //     Base64FileService::DOCUMENT_MIMES,
+                //     5242880,
+                //     $docKey
+                // );
 
                 ProfessionalDocument::updateOrCreate(
-                    ['user_id' => $user->id, 'document_key' => $docKey],
+                    ['user_id' => $user->id, 'document_key' => $filePayload['label']],
                     [
                         'professional_profile_id' => $profile->id,
                         'entity_type' => 'professional',
-                        'document_label' => $definitions[$docKey]['label'],
-                        'file_path' => $stored['path'],
-                        'original_filename' => $stored['original_filename'],
-                        'mime_type' => $stored['mime_type'],
-                        'file_size' => $stored['file_size'],
+                        'document_label' => $filePayload['label'],
+                        'file_path' => $filePayload['file'],
+                        // 'original_filename' => $stored['original_filename'],
+                        // 'mime_type' => $stored['mime_type'],
+                        // 'file_size' => $stored['file_size'],
                         'verification_status' => 'pending',
                     ]
                 );
             }
 
             // Ensure all required documents for this profession and practice mode are present
-            $existingKeys = ProfessionalDocument::where('user_id', $user->id)->pluck('document_key')->toArray();
-            $missing = [];
-            foreach ($definitions as $key => $meta) {
-                $isRequired = ($meta['required'] ?? false) || (($meta['required_if_firm'] ?? false) && $profile->practice_mode === 'firm');
-                if ($isRequired && !in_array($key, $existingKeys, true)) {
-                    $missing[$key] = ["{$meta['label']} is required."];
-                }
-            }
-            if (!empty($missing)) {
-                throw ValidationException::withMessages($missing);
-            }
+            // $existingKeys = ProfessionalDocument::where('user_id', $user->id)->pluck('document_key')->toArray();
+            // $missing = [];
+            // foreach ($definitions as $key => $meta) {
+            //     $isRequired = ($meta['required'] ?? false) || (($meta['required_if_firm'] ?? false) && $profile->practice_mode === 'firm');
+            //     if ($isRequired && !in_array($key, $existingKeys, true)) {
+            //         $missing[$key] = ["{$meta['label']} is required."];
+            //     }
+            // }
+            // if (!empty($missing)) {
+            //     throw ValidationException::withMessages($missing);
+            // }
 
-            $steps = $this->mergeCompletedSubStep($profile->completed_sub_steps, 'sub_step_2_credentials');
+            $steps = $this->mergeCompletedSubStep(json_decode($profile->completed_sub_steps), 'sub_step_2_credentials');
             $profile->forceFill([
                 'completed_sub_steps' => $steps,
                 'submitted_at' => now(),

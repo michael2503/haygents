@@ -35,7 +35,7 @@ class ProofOfAddressRequest extends FormRequest
         return [
             'proof_of_address_type' => ['required', 'string', Rule::in(['electricity_bill', 'waste_bill', 'bank_statement'])],
             'bill_date' => ['required', 'date', "after_or_equal:{$threeMonthsAgo}", "before_or_equal:{$today}"],
-            'proof_of_address_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'proof_of_address_file' => ['required'],
         ];
     }
 

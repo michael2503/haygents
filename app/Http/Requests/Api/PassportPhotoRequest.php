@@ -15,7 +15,7 @@ class PassportPhotoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'passport_photo' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'passport_photo' => ['required'],
             'capture_source' => ['required', 'string', Rule::in(['camera'])],
         ];
     }

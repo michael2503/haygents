@@ -26,6 +26,8 @@ class PropertyController extends Controller
         $catego = Category::get();
         $allCountry = $searchService->getCountry();
 
+        // return $properties;
+
         return view('properties.index', compact('properties', 'filters', 'favoriteIds', 'catego', 'allCountry'));
     }
 

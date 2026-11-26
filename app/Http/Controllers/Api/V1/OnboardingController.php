@@ -97,9 +97,7 @@ class OnboardingController extends Controller
     {
         $result = $this->onboardingService->saveGovernmentId(
             $request->user(),
-            $request->validated(),
-            $request->file('id_front_file'),
-            $request->file('id_back_file')
+            $request->validated()
         );
 
         return response()->json([
@@ -114,7 +112,6 @@ class OnboardingController extends Controller
         $result = $this->onboardingService->saveProofOfAddress(
             $request->user(),
             $request->validated(),
-            $request->file('proof_of_address_file')
         );
 
         return response()->json([
@@ -128,8 +125,7 @@ class OnboardingController extends Controller
     {
         $result = $this->onboardingService->savePassportPhoto(
             $request->user(),
-            $request->file('passport_photo'),
-            $request->validated('capture_source')
+            $request->validated()
         );
 
         return response()->json([
@@ -144,7 +140,6 @@ class OnboardingController extends Controller
     public function selectProfession(ProfessionSelectionRequest $request): JsonResponse
     {
         $result = $this->onboardingService->saveProfessionSelection($request->user(), $request->validated());
-
         return response()->json([
             'success' => true,
             'message' => 'Profession and practice mode saved.',
@@ -185,7 +180,6 @@ class OnboardingController extends Controller
         $result = $this->onboardingService->savePublicProfile(
             $request->user(),
             $request->validated(),
-            $request->file('profile_photo')
         );
 
         return response()->json([
@@ -223,9 +217,10 @@ class OnboardingController extends Controller
     {
         $result = $this->onboardingService->submitProfessionalCredentials(
             $request->user(),
-            $request->allFiles()
+            $request->documents
         );
 
+        
         return response()->json([
             'success' => true,
             'message' => 'Credentials uploaded and application submitted for admin approval.',

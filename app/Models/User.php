@@ -61,7 +61,6 @@ class User extends Authenticatable
         'valuer',
     ];
 
-
     protected $fillable = [
         "name",
         "email",
@@ -176,6 +175,31 @@ class User extends Authenticatable
         return $this->hasMany(ProfessionalDocument::class);
     }
 
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(self::class, 'referred_by_id');
+    }
+
+    public function referralCommission(): HasOne
+    {
+        return $this->hasOne(ReferralCommission::class, 'referred_user_id');
+    }
+
+    public function referralCommissionsEarned(): HasMany
+    {
+        return $this->hasMany(ReferralCommission::class, 'referrer_user_id');
+    }
+
+    public function bankAccount(): HasOne
+    {
+        return $this->hasOne(UserBankAccount::class);
+    }
+
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class);
+    }
+
     public function requiresAdminApproval(): bool
     {
         return in_array($this->account_type, self::PARTNER_ACCOUNT_TYPES, true);
@@ -202,7 +226,8 @@ class User extends Authenticatable
             return true;
         }
 
-        if ($this->email_verified_at === null || $this->phone_verified_at === null) {
+        // || $this->phone_verified_at === null
+        if ($this->email_verified_at === null) {
             return false;
         }
 

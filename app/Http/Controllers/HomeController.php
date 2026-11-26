@@ -23,6 +23,7 @@ class HomeController extends Controller
 {
     public function index(): View
     {
+        // Mail::to($user->email)->send(new CreatePropertyEmail($mailData));
         // $arr = [
         //     'assets/images/property/house1.png',
         //     'assets/images/property/house2.png',

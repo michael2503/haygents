@@ -17,13 +17,9 @@ class GovernmentIdRequest extends FormRequest
         return [
             'id_type' => ['required', 'string', Rule::in(['nin', 'international_passport', 'drivers_licence', 'voters_card'])],
             'id_number' => ['required', 'string', 'min:5', 'max:80'],
-            'id_front_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'id_front_file' => ['required'],
             'id_back_file' => [
                 'nullable',
-                Rule::requiredIf(fn () => $this->input('id_type') !== 'international_passport'),
-                'file',
-                'mimes:jpg,jpeg,png,pdf',
-                'max:5120',
             ],
         ];
     }

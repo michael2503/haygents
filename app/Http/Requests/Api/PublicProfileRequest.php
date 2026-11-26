@@ -16,7 +16,7 @@ class PublicProfileRequest extends FormRequest
         $hasExistingPhoto = !empty($this->user()?->professionalProfile?->profile_photo_path);
 
         return [
-            'profile_photo' => [$hasExistingPhoto ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'profile_photo' => [$hasExistingPhoto ? 'nullable' : 'required'],
             'display_name' => ['required', 'string', 'min:2', 'max:160'],
             'years_exp' => ['required', 'integer', 'min:0', 'max:80'],
             'main_area' => ['required', 'string', 'min:2', 'max:160'],

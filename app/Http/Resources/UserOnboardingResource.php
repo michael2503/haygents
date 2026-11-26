@@ -27,17 +27,17 @@ class UserOnboardingResource extends JsonResource
             'onboarding' => $user->onboardingState(),
             'kyc' => $user->relationLoaded('kycVerification') && $user->kycVerification ? [
                 'legal_full_name' => $user->kycVerification->legal_full_name,
-                'date_of_birth' => $user->kycVerification->date_of_birth?->toDateString(),
+                'date_of_birth' => $user->kycVerification->date_of_birth,
                 'id_type' => $user->kycVerification->id_type,
                 'id_number' => $user->kycVerification->id_number,
                 'has_id_front' => (bool) $user->kycVerification->id_front_path,
                 'has_id_back' => (bool) $user->kycVerification->id_back_path,
                 'proof_of_address_type' => $user->kycVerification->proof_of_address_type,
-                'bill_date' => $user->kycVerification->bill_date?->toDateString(),
+                'bill_date' => $user->kycVerification->bill_date,
                 'has_proof_of_address' => (bool) $user->kycVerification->proof_of_address_path,
                 'has_passport_photo' => (bool) $user->kycVerification->passport_photo_path,
                 'identity_status' => $user->kycVerification->identity_status,
-                'completed_at' => $user->kycVerification->completed_at?->toIso8601String(),
+                'completed_at' => $user->kycVerification->completed_at,
             ] : null,
             'professional_profile' => $user->relationLoaded('professionalProfile') && $user->professionalProfile ? [
                 'profession_type' => $user->professionalProfile->profession_type,
@@ -72,15 +72,15 @@ class UserOnboardingResource extends JsonResource
                     ? asset('storage/' . $user->professionalProfile->profile_photo_path)
                     : null,
                 'completed_sub_steps' => $user->professionalProfile->completed_sub_steps ?? [],
-                'submitted_at' => $user->professionalProfile->submitted_at?->toIso8601String(),
+                'submitted_at' => $user->professionalProfile->submitted_at,
             ] : null,
             'documents' => $user->relationLoaded('documents')
                 ? $user->documents->map(fn ($d) => [
-                    'document_key' => $d->document_key,
+                    'file' => $d->file_path,
                     'document_label' => $d->document_label,
                     'original_filename' => $d->original_filename,
                     'verification_status' => $d->verification_status,
-                    'uploaded_at' => $d->updated_at?->toIso8601String(),
+                    'uploaded_at' => $d->updated_at,
                 ])->values()
                 : [],
         ];
