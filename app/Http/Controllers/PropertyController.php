@@ -33,8 +33,21 @@ class PropertyController extends Controller
 
     public function show(Property $property): View
     {
-        $property->load(['category', 'agent', 'company']);
-        $related = Property::where('id', '!=', $property->id)
+        $isCreator = Auth::check() && (int) Auth::id() === (int) $property->user_id;
+
+        if (!empty($property->is_paused) && !$isCreator) {
+            abort(404);
+        }
+
+        if (isset($property->is_approved) && !$property->is_approved && !Auth::user()?->isSuperAdmin() && !$isCreator) {
+            abort(404);
+        }
+
+        $property->load(['category', 'agent', 'company', 'accountOfficer', 'amenities']);
+        $related = Property::with(['category', 'agent', 'company', 'accountOfficer'])
+            ->where('id', '!=', $property->id)
+            ->when(isset($property->is_approved), fn ($q) => $q->where('is_approved', true))
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('properties', 'is_paused'), fn ($q) => $q->where('is_paused', false))
             ->where(fn ($q) => $q->where('city', $property->city)->orWhere('category_id', $property->category_id))
             ->limit(4)
             ->get();

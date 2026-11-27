@@ -42,6 +42,11 @@ abstract class BaseJsonApiRequest extends FormRequest
         return [];
     }
 
+    protected function bodyInput(string $key, mixed $default = null): mixed
+    {
+        return data_get($this->jsonPayload(), $key, $default);
+    }
+
     protected function failedValidation(Validator $validator): void
     {
         throw new HttpResponseException(response()->json([

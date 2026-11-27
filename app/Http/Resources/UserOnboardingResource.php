@@ -20,6 +20,9 @@ class UserOnboardingResource extends JsonResource
             'country' => $user->country,
             'state' => $user->state,
             'lga' => $user->lga,
+            'avatar_url' => $user->avatar_path ? asset('storage/' . $user->avatar_path) : null,
+            'two_factor_enabled' => (bool) $user->two_factor_enabled,
+            'two_factor_enabled_at' => $user->two_factor_enabled_at,
             'account_type' => $user->account_type,
             'staff_role' => $user->staff_role,
             'referral_code' => $user->referral_code,
@@ -76,7 +79,7 @@ class UserOnboardingResource extends JsonResource
             ] : null,
             'documents' => $user->relationLoaded('documents')
                 ? $user->documents->map(fn ($d) => [
-                    'file' => $d->file_path,
+                    'document_key' => $d->document_key,
                     'document_label' => $d->document_label,
                     'original_filename' => $d->original_filename,
                     'verification_status' => $d->verification_status,

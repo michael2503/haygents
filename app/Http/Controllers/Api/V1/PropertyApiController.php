@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\CreatePropertyRequest;
+use App\Http\Requests\Api\PropertyActionRequest;
 use App\Http\Resources\PropertyResource;
 use App\Models\Category;
 use App\Models\Property;
@@ -72,7 +73,8 @@ class PropertyApiController extends Controller
         $query = Property::query()
             ->with(['category', 'accountOfficer', 'amenities', 'owner', 'agent', 'company'])
             ->where('is_approved', true)
-            ->where('approval_status', 'approved');
+            ->where('approval_status', 'approved')
+            ->orderBy('id', 'DESC');
 
         if ($purpose = $request->query('purpose')) {
             $query->where('purpose', strtolower(trim((string) $purpose)));
@@ -131,9 +133,19 @@ class PropertyApiController extends Controller
         ]);
     }
 
-    public function show(Property $property): JsonResponse
+    public function show(Request $request, Property $property): JsonResponse
     {
-        if (!$property->is_approved || $property->approval_status !== 'approved') {
+        $viewer = $request->user();
+        $isCreator = $viewer && (int) $viewer->id === (int) $property->user_id;
+
+        if ($property->is_paused && !$isCreator) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Property not found or currently paused.',
+            ], 404);
+        }
+
+        if ((!$property->is_approved || $property->approval_status !== 'approved') && !$isCreator) {
             return response()->json([
                 'success' => false,
                 'message' => 'Property not found or pending admin approval.',
@@ -169,8 +181,17 @@ class PropertyApiController extends Controller
     public function showMyProperty(Request $request, Property $property): JsonResponse
     {
         $user = $request->user();
+        $isCreator = (int) $property->user_id === (int) $user->id;
+
+        if ($property->is_paused && !$isCreator) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Property not found.',
+            ], 404);
+        }
+
         if (
-            (int) $property->user_id !== (int) $user->id &&
+            !$isCreator &&
             (int) $property->account_officer_id !== (int) $user->id &&
             !$user->isSuperAdmin()
         ) {
@@ -201,4 +222,38 @@ class PropertyApiController extends Controller
             'data' => new PropertyResource($property),
         ], 201);
     }
+
+    public function action(PropertyActionRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validated();
+        $property = Property::find((int) $validated['property_id']);
+
+        if (!$property) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Property not found.',
+            ], 404);
+        }
+
+        if ((int) $property->user_id !== (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden. Only the creator of this property can pause, unpause, or delete it.',
+            ], 403);
+        }
+
+        $result = $this->propertyService->performPropertyAction($user, $property, $validated['action']);
+
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+            'data' => [
+                'action' => $result['action'],
+                'deleted_property_id' => $result['deleted_property_id'] ?? null,
+                'property' => $result['property'] ? new PropertyResource($result['property']) : null,
+            ],
+        ]);
+    }
+
 }

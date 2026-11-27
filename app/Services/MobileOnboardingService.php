@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\GeneralEmail;
 use App\Models\Agent;
 use App\Models\ApiToken;
 use App\Models\Company;
@@ -14,6 +15,7 @@ use App\Models\UserKycVerification;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -86,7 +88,7 @@ class MobileOnboardingService
             $user = User::create([
                 'name' => trim($data['full_name']),
                 'email' => strtolower(trim($data['email'])),
-                'password' => $data['password'],
+                'password' => Hash::make($data['password']),
                 'account_type' => $accountType,
                 'dial_code' => trim($data['dial_code']),
                 'phone' => trim($data['phone']),
@@ -126,7 +128,7 @@ class MobileOnboardingService
             return $user;
         });
 
-        $this->verificationCodeService->sendEmailCode($user);
+        $this->verificationCodeService->sendEmailCode($user, 'verification');
         $this->verificationCodeService->sendPhoneCode($user);
 
         $token = $this->issueToken($user, $data['device_name'] ?? 'mobile-app');
@@ -150,6 +152,53 @@ class MobileOnboardingService
             ]);
         }
 
+        if ($user->two_factor_enabled) {
+            $challengeToken = $this->verificationCodeService->sendEmailCode($user, 'two_factor_login');
+
+            return [
+                'requires_two_factor' => true,
+                'challenge_token' => $challengeToken,
+                'user' => $user->load([
+                    'accountOfficer',
+                    'kycVerification',
+                    'professionalProfile.services',
+                    'documents',
+                ]),
+                'token' => null,
+            ];
+        }
+
+        $token = $this->issueToken($user, $deviceName);
+
+        if($user->email){
+            $smsMssg = "We're writing to let you know that you have successfully logged in to your account. If you did not log in to your account or do not recognize this activity, please secure your account immediately by resetting your password. We recommend changing your password to a strong and unique one that you have not used elsewhere. If you need assistance or believe your account may have been compromised, please contact our support team.";
+            $mailData = [
+                "fullName" => ucwords($user->name),
+                "title" => 'New Login to Your Account',
+                'message' => $smsMssg,
+                "link" => 'javascript:()',
+                "isButton" => false,
+                "buttonTitle" => null
+            ];
+            Mail::to($user->email)->send(new GeneralEmail($mailData));
+        }
+
+        return [
+            'requires_two_factor' => false,
+            'challenge_token' => null,
+            'user' => $user->load([
+                'accountOfficer',
+                'kycVerification',
+                'professionalProfile.services',
+                'documents',
+            ]),
+            'token' => $token,
+        ];
+    }
+
+    public function completeTwoFactorLogin(string $challengeToken, string $code, string $deviceName = 'mobile-app'): array
+    {
+        $user = $this->verificationCodeService->verifyChallengeTokenCode($challengeToken, $code);
         $token = $this->issueToken($user, $deviceName);
 
         return [

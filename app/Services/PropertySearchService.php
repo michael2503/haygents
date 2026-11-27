@@ -271,6 +271,10 @@ class PropertySearchService
             $query->where('is_approved', true);
         }
 
+        if (Schema::hasColumn('properties', 'is_paused')) {
+            $query->where('is_paused', false);
+        }
+
         if (!empty($filters['location'])) {
             $term = '%' . trim($filters['location']) . '%';
             $query->where(function ($q) use ($term) {

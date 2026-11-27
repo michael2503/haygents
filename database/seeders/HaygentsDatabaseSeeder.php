@@ -115,6 +115,7 @@ class HaygentsDatabaseSeeder extends Seeder
         }
 
         $this->call([
+            AdminPortalSeeder::class,
             ProfessionalServiceSeeder::class,
             PropertyAmenitySeeder::class,
             AgentSeeder::class,

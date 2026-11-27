@@ -35,8 +35,10 @@ class HomeController extends Controller
         // return json_encode($arr);
         $categories = Category::orderBy('sort_order')->get();
 
-        $featuredProperties = Property::with(['category', 'agent'])
+        $featuredProperties = Property::with(['category', 'agent', 'accountOfficer'])
             ->where('is_featured', true)
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('properties', 'is_approved'), fn ($q) => $q->where('is_approved', true))
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('properties', 'is_paused'), fn ($q) => $q->where('is_paused', false))
             ->orderBy('id')
             ->limit(8)
             ->get();

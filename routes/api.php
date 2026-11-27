@@ -51,7 +51,7 @@
 
 // });
 
-
+use App\Http\Controllers\Api\V1\AccountSecurityController;
 use App\Http\Controllers\Api\V1\AdminOnboardingController;
 use App\Http\Controllers\Api\V1\MobileAuthController;
 use App\Http\Controllers\Api\V1\OnboardingController;
@@ -62,6 +62,8 @@ use App\Http\Controllers\Api\V1\PropertyApiController;
 use App\Http\Controllers\Api\V1\SavedPropertyController;
 use App\Http\Controllers\Api\V1\ReferralController;
 use App\Http\Controllers\Api\V1\BankAccountController;
+use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PropertyRequestController;
 use App\Http\Middleware\ApiTokenAuthenticate;
 use App\Http\Middleware\EnsureApprovedAccount;
 use App\Http\Middleware\EnsureSuperAdmin;
@@ -72,6 +74,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:15,1')->group(function () {
         Route::post('/auth/register', [MobileAuthController::class, 'register']);
         Route::post('/auth/login', [MobileAuthController::class, 'login']);
+        Route::post('/auth/login/verify-2fa', [MobileAuthController::class, 'verifyTwoFactorLogin']);
     });
 
     // Dynamic options & database-backed service catalogs for mobile registration forms
@@ -82,6 +85,7 @@ Route::prefix('v1')->group(function () {
     // Public approved property listings & details (each includes Account Officer info)
     Route::get('/properties', [PropertyApiController::class, 'index']);
     Route::get('/properties/{property}', [PropertyApiController::class, 'show']);
+
 
     // Authenticated mobile user onboarding & verification flow
     Route::middleware(ApiTokenAuthenticate::class)->group(function () {
@@ -123,16 +127,24 @@ Route::prefix('v1')->group(function () {
             Route::get('/my/properties', [PropertyApiController::class, 'myProperties']);
             Route::get('/my/properties/{property}', [PropertyApiController::class, 'showMyProperty']);
             Route::post('/properties', [PropertyApiController::class, 'store']);
+            Route::post('/properties/{property}/action', [PropertyApiController::class, 'action']);
 
             // Saved Properties (Save, Unsave, Toggle, View All)
             Route::prefix('saved-properties')->group(function () {
                 Route::get('/', [SavedPropertyController::class, 'index']);
-                // Route::post('/', [SavedPropertyController::class, 'save']);
-                // Route::post('/save', [SavedPropertyController::class, 'save']);
-                // Route::post('/unsave', [SavedPropertyController::class, 'unsave']);
                 Route::post('/toggle', [SavedPropertyController::class, 'toggle']);
                 Route::delete('/{property}', [SavedPropertyController::class, 'destroy']);
             });
+
+            Route::middleware(['throttle:15,1'])->group(function () {
+                Route::prefix('properties-request')->group(function () {
+                    // Route::post('/property-requests', [PropertyRequestController::class, 'store']);
+                    Route::get('/', [PropertyRequestController::class, 'index']);
+                    Route::post('/{property}/requests', [PropertyRequestController::class, 'store']);
+                    Route::get('/{propertyRequest}', [PropertyRequestController::class, 'show']);
+                });
+            });
+
 
             // User Referrals & Commissions
             Route::get('/referrals', [ReferralController::class, 'index']);
@@ -145,6 +157,28 @@ Route::prefix('v1')->group(function () {
                 Route::patch('/', [BankAccountController::class, 'update']);
                 Route::post('/update', [BankAccountController::class, 'update']);
             });
+
+            Route::prefix('auth/2fa')->group(function () {
+                Route::get('/status', [AccountSecurityController::class, 'twoFactorStatus']);
+                Route::middleware('throttle:10,1')->group(function () {
+                    Route::post('/send-otp', [AccountSecurityController::class, 'sendTwoFactorOtp']);
+                    // Route::post('/request', [AccountSecurityController::class, 'sendTwoFactorOtp']);
+                    // Route::post('/verify-otp', [AccountSecurityController::class, 'verifyTwoFactorOtp']);
+                    Route::post('/confirm', [AccountSecurityController::class, 'verifyTwoFactorOtp']);
+                });
+            });
+
+            // User Notifications
+            Route::prefix('notifications')->group(function () {
+                Route::get('/', [NotificationController::class, 'index']);
+                Route::post('/mark-read', [NotificationController::class, 'markRead']);
+                Route::post('/read-all', [NotificationController::class, 'markAllRead']);
+                Route::delete('/delete/{notification}', [NotificationController::class, 'destroy']);
+            });
+
+            // Logged-in Password Change & Email OTP Two-Factor Authentication (toggle enable/disable)
+            // Route::post('/auth/change-password', [AccountSecurityController::class, 'changePassword']);
+            Route::put('/auth/change-password', [AccountSecurityController::class, 'changePassword']);
 
         });
 
@@ -163,7 +197,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/properties/pending', [AdminPropertyController::class, 'pending']);
                 Route::post('/properties/{property}/approve', [AdminPropertyController::class, 'approve']);
                 Route::post('/properties/{property}/reject', [AdminPropertyController::class, 'reject']);
-            });
+        });
 
 
         Route::controller(FileManagerController::class)->group(function () {

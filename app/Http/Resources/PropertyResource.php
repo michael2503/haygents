@@ -110,6 +110,8 @@ class PropertyResource extends JsonResource
             'approval' => [
                 'approval_status' => $property->approval_status ?? 'pending',
                 'is_approved' => (bool) $property->is_approved,
+                'is_paused' => (bool) ($property->is_paused ?? false),
+                'paused_at' => $property->paused_at?->toIso8601String(),
                 'verification_status' => $property->verification_status,
                 'approved_at' => $property->approved_at?->toIso8601String(),
                 'rejection_reason' => $property->rejection_reason,

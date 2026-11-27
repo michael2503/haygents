@@ -10,7 +10,9 @@ class VerificationCode extends Model
     protected $fillable = [
         'user_id',
         'channel',
+        'purpose',
         'target',
+        'challenge_token',
         'code_hash',
         'attempts',
         'expires_at',
@@ -19,6 +21,7 @@ class VerificationCode extends Model
 
     protected $hidden = [
         'code_hash',
+        'challenge_token',
     ];
 
     protected function casts(): array

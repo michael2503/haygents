@@ -21,6 +21,7 @@ class AdminPropertyController extends Controller
     {
         $properties = Property::with(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company'])
             ->where('approval_status', 'pending')
+            ->where('is_paused', false)
             ->latest()
             ->paginate(20);
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\CreatePropertyEmail;
 use App\Models\Category;
 use App\Models\City;
+use App\Models\Favorite;
 use App\Models\PlatformSetting;
 use App\Models\Property;
 use App\Models\PropertyAmenity;
@@ -25,7 +26,10 @@ class PropertyManagementService
         'other_document' => 'Supporting Property Document',
     ];
 
-    public function __construct(private readonly Base64FileService $base64FileService)
+    public function __construct(
+        private readonly Base64FileService $base64FileService,
+        private readonly UserNotificationService $notificationService,
+    )
     {
     }
 
@@ -33,6 +37,7 @@ class PropertyManagementService
     {
         return PlatformSetting::getFloat('property_platform_fee_percentage', 5.0);
     }
+
 
     public function createProperty(User $user, array $data): Property
     {
@@ -89,7 +94,7 @@ class PropertyManagementService
         //     $storedPhotoPaths[] = 'storage/' . $stored['path'];
         // }
 
-        return DB::transaction(function () use (
+        $created = DB::transaction(function () use (
             $user,
             $category,
             $matchedCity,
@@ -194,14 +199,27 @@ class PropertyManagementService
                 ]);
             }
 
-            //send email to user.
-            $mailData = [
-                "fullName" => $user->name,
-            ];
-            Mail::to($user->email)->send(new CreatePropertyEmail($mailData));
-
             return $property->fresh(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company']);
         });
+
+        //send email to user.
+        $mailData = [
+            "fullName" => $user->name,
+        ];
+        Mail::to($user->email)->send(new CreatePropertyEmail($mailData));
+
+        $this->notificationService->notify(
+            $user,
+            'property_created',
+            'Property Submitted for Approval',
+            "Your property \"{$created->title}\" ({$created->ref_code}) has been created and is pending admin approval.",
+            [
+                'property_id' => $created->id,
+                'ref_code' => $created->ref_code,
+                'approval_status' => $created->approval_status,
+            ]
+        );
+        return $created;
     }
 
     public function approveProperty(User $admin, Property $property, ?int $accountOfficerId = null, ?bool $isFeatured = null): Property
@@ -233,21 +251,141 @@ class PropertyManagementService
             $property->documents()->update(['verification_status' => 'verified']);
         });
 
-        return $property->fresh(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company']);
+        $approved = $property->fresh(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company']);
+
+        $this->notificationService->notifyById(
+            $approved->user_id,
+            'property_approved',
+            'Property Approved & Published',
+            "Your property \"{$approved->title}\" ({$approved->ref_code}) has been approved by admin and is now live on HAYGENTS.",
+            [
+                'property_id' => $approved->id,
+                'ref_code' => $approved->ref_code,
+                'approval_status' => 'approved',
+            ]
+        );
+
+        return $approved;
     }
 
     public function rejectProperty(User $admin, Property $property, string $reason): Property
     {
+        $cleanReason = trim($reason);
         $property->forceFill([
             'approval_status' => 'rejected',
             'is_approved' => false,
             'verification_status' => 'unverified',
             'approved_by' => $admin->id,
             'approved_at' => now(),
-            'rejection_reason' => trim($reason),
+            'rejection_reason' => $cleanReason,
         ])->save();
 
-        return $property->fresh(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company']);
+        $rejected = $property->fresh(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company']);
+
+        $this->notificationService->notifyById(
+            $rejected->user_id,
+            'property_rejected',
+            'Property Submission Rejected',
+            "Your property \"{$rejected->title}\" ({$rejected->ref_code}) was not approved. Reason: {$cleanReason}",
+            [
+                'property_id' => $rejected->id,
+                'ref_code' => $rejected->ref_code,
+                'approval_status' => 'rejected',
+                'rejection_reason' => $cleanReason,
+            ]
+        );
+
+        return $rejected;
+    }
+
+    public function performPropertyAction(User $user, Property $property, string $action): array
+    {
+        $normalized = strtolower(trim($action));
+        if ($normalized === 'resume') {
+            $normalized = 'unpause';
+        }
+
+        if ($normalized === 'pause') {
+            $property->forceFill([
+                'is_paused' => true,
+                'paused_at' => now(),
+            ])->save();
+
+            $fresh = $property->fresh(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company']);
+
+            $this->notificationService->notify(
+                $user,
+                'property_paused',
+                'Property Paused',
+                "Your property \"{$fresh->title}\" ({$fresh->ref_code}) is now paused. No one else can see it until you unpause it.",
+                [
+                    'property_id' => $fresh->id,
+                    'ref_code' => $fresh->ref_code,
+                    'is_paused' => true,
+                ]
+            );
+
+            return [
+                'action' => 'pause',
+                'message' => 'Property paused successfully. Only you can view it while paused.',
+                'property' => $fresh,
+            ];
+        }
+
+        if ($normalized === 'unpause') {
+            $property->forceFill([
+                'is_paused' => false,
+                'paused_at' => null,
+            ])->save();
+
+            $fresh = $property->fresh(['category', 'accountOfficer', 'amenities', 'documents', 'owner', 'agent', 'company']);
+
+            $this->notificationService->notify(
+                $user,
+                'property_unpaused',
+                'Property Resumed',
+                "Your property \"{$fresh->title}\" ({$fresh->ref_code}) has been unpaused.",
+                [
+                    'property_id' => $fresh->id,
+                    'ref_code' => $fresh->ref_code,
+                    'is_paused' => false,
+                ]
+            );
+
+            return [
+                'action' => 'unpause',
+                'message' => 'Property unpaused successfully.',
+                'property' => $fresh,
+            ];
+        }
+
+        $propertyId = $property->id;
+        $title = $property->title;
+        $refCode = $property->ref_code;
+
+        DB::transaction(function () use ($property, $propertyId) {
+            Favorite::where('property_id', $propertyId)->delete();
+            $property->delete();
+        });
+
+        $this->notificationService->notify(
+            $user,
+            'property_deleted',
+            'Property Deleted',
+            "Your property \"{$title}\" ({$refCode}) has been removed from HAYGENTS.",
+            [
+                'property_id' => $propertyId,
+                'ref_code' => $refCode,
+                'deleted' => true,
+            ]
+        );
+
+        return [
+            'action' => 'delete',
+            'message' => 'Property deleted successfully.',
+            'property' => null,
+            'deleted_property_id' => $propertyId,
+        ];
     }
 
     private function resolveAccountOfficerId(?User $user): ?int

@@ -23,7 +23,8 @@ class SavedPropertyController extends Controller
                 $query->where(function ($q) use ($user) {
                     $q->where(function ($approved) {
                         $approved->where('is_approved', true)
-                            ->where('approval_status', 'approved');
+                            ->where('approval_status', 'approved')
+                            ->where('is_paused', false);
                     })->orWhere('user_id', $user->id);
                 });
             })
@@ -183,7 +184,12 @@ class SavedPropertyController extends Controller
             return false;
         }
 
-        return ($property->is_approved && $property->approval_status === 'approved')
-            || (int) $property->user_id === (int) $user->id;
+        if ((int) $property->user_id === (int) $user->id) {
+            return true;
+        }
+
+        return $property->is_approved
+            && $property->approval_status === 'approved'
+            && !$property->is_paused;
     }
 }

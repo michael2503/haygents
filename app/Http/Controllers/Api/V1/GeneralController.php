@@ -22,7 +22,8 @@ class GeneralController extends Controller
         $resp = [
             'property_category' => $catego,
             'allCountry' => $allCountry,
-            'propertyAmenity' => PropertyAmenity::get()
+            'professionalServices' => ProfessionalService::get(),
+            'propertyAmenities' => PropertyAmenity::get()
         ];
         return response()->json([
             'success' => true,

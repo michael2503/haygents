@@ -18,8 +18,8 @@ class Property extends Model
         'address_area', 'country', 'city', 'state', 'street_address', 'estate_name', 'description',
         'features', 'interior_features', 'power_water_features', 'security_features', 'outdoor_features',
         'furnishing', 'year_built', 'image_path', 'video_link', 'listed_by_role',
-        'is_featured', 'verification_status', 'approval_status', 'is_approved', 'approved_by',
-        'approved_at', 'rejection_reason', 'ownership_doc_status', 'location_check_status',
+        'is_featured', 'verification_status', 'approval_status', 'is_approved', 'is_paused', 'paused_at',
+        'approved_by', 'approved_at', 'rejection_reason', 'ownership_doc_status', 'location_check_status',
         'title_doc_status', 'inspection_status', 'legal_doc_status',
     ];
 
@@ -32,10 +32,12 @@ class Property extends Model
         'is_featured' => 'boolean',
         'is_negotiable' => 'boolean',
         'is_approved' => 'boolean',
+        'is_paused' => 'boolean',
         'platform_fee_percentage' => 'float',
         'approved_at' => 'datetime',
+        'paused_at' => 'datetime',
     ];
-    
+
 
     public function owner(): BelongsTo
     {
@@ -85,6 +87,18 @@ class Property extends Model
     public function inspections(): HasMany
     {
         return $this->hasMany(InspectionRequest::class);
+    }
+
+    public function propertyRequests(): HasMany
+    {
+        return $this->hasMany(PropertyRequest::class);
+    }
+
+    public function scopeVisibleInMarketplace($query)
+    {
+        return $query->where('is_approved', true)
+            ->where('approval_status', 'approved')
+            ->where('is_paused', false);
     }
 
     /**

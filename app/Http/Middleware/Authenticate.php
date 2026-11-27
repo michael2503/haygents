@@ -17,6 +17,10 @@ class Authenticate extends Middleware
             return null;
         }
 
+        if ($request->is('admin') || $request->is('admin/*')) {
+            return Route::has('admin.login') ? route('admin.login') : url('/admin/login');
+        }
+
         return Route::has('login') ? route('login') : url('/');
     }
 }

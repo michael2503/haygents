@@ -21,6 +21,10 @@ class UserKycVerification extends Model
         'passport_photo_path',
         'passport_capture_source',
         'identity_status',
+        'reviewer_id',
+        'reviewer_notes',
+        'resubmission_reason',
+        'reviewed_at',
         'legal_details_completed_at',
         'government_id_completed_at',
         'proof_of_address_completed_at',
@@ -33,6 +37,7 @@ class UserKycVerification extends Model
         return [
             'date_of_birth' => 'date',
             'bill_date' => 'date',
+            'reviewed_at' => 'datetime',
             'legal_details_completed_at' => 'datetime',
             'government_id_completed_at' => 'datetime',
             'proof_of_address_completed_at' => 'datetime',
@@ -45,4 +50,10 @@ class UserKycVerification extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewer_id');
+    }
+
 }
